@@ -2,9 +2,7 @@ package io.superfans.meridian.tenant;
 
 import io.superfans.meridian.BaseIntegrationTest;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -15,9 +13,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Hits real HTTP endpoints → controller → service → Postgres (via Testcontainers).
  */
 class TenantControllerIT extends BaseIntegrationTest {
-
-    @Autowired
-    private MockMvc mockMvc;
 
     private static final String BASE = "/api/v1/tenants";
 
@@ -75,16 +70,10 @@ class TenantControllerIT extends BaseIntegrationTest {
 
     @Test
     void getTenant_exists_returns200() throws Exception {
-        // first create one
-        String resp = mockMvc.perform(post(BASE)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"name":"Get Me","plan":"STARTER"}
-                                """))
-                .andReturn().getResponse().getContentAsString();
+        // given
+        String id = createTenant("Get Me", "STARTER");
 
-        String id = extractId(resp);
-
+        // when / then
         mockMvc.perform(get(BASE + "/" + id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(id))
@@ -109,8 +98,10 @@ class TenantControllerIT extends BaseIntegrationTest {
 
     @Test
     void updateTenant_nameOnly_updatesName() throws Exception {
-        String id = createAndGetId("Patch Me", "GROWTH");
+        // given
+        String id = createTenant("Patch Me", "GROWTH");
 
+        // when / then
         mockMvc.perform(patch(BASE + "/" + id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -118,13 +109,15 @@ class TenantControllerIT extends BaseIntegrationTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Updated Name"))
-                .andExpect(jsonPath("$.plan").value("GROWTH")); // unchanged
+                .andExpect(jsonPath("$.plan").value("GROWTH")); // plan unchanged
     }
 
     @Test
     void updateTenant_planOnly_updatesPlan() throws Exception {
-        String id = createAndGetId("Plan Changer", "STARTER");
+        // given
+        String id = createTenant("Plan Changer", "STARTER");
 
+        // when / then
         mockMvc.perform(patch(BASE + "/" + id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -132,13 +125,15 @@ class TenantControllerIT extends BaseIntegrationTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.plan").value("ENTERPRISE"))
-                .andExpect(jsonPath("$.name").value("Plan Changer")); // unchanged
+                .andExpect(jsonPath("$.name").value("Plan Changer")); // name unchanged
     }
 
     @Test
     void updateTenant_emptyBody_returnsUnchangedTenant() throws Exception {
-        String id = createAndGetId("Unchanged", "GROWTH");
+        // given
+        String id = createTenant("Unchanged", "GROWTH");
 
+        // when / then
         mockMvc.perform(patch(BASE + "/" + id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
@@ -149,8 +144,10 @@ class TenantControllerIT extends BaseIntegrationTest {
 
     @Test
     void updateTenant_blankName_doesNotUpdateName() throws Exception {
-        String id = createAndGetId("Keep This Name", "GROWTH");
+        // given
+        String id = createTenant("Keep This Name", "GROWTH");
 
+        // when / then
         mockMvc.perform(patch(BASE + "/" + id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -162,8 +159,10 @@ class TenantControllerIT extends BaseIntegrationTest {
 
     @Test
     void updateTenant_unknownField_returns400() throws Exception {
-        String id = createAndGetId("Strict Patch", "STARTER");
+        // given
+        String id = createTenant("Strict Patch", "STARTER");
 
+        // when / then
         mockMvc.perform(patch(BASE + "/" + id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -188,8 +187,10 @@ class TenantControllerIT extends BaseIntegrationTest {
 
     @Test
     void getPlan_exists_returnsPlanDetails() throws Exception {
-        String id = createAndGetId("Plan Tenant", "ENTERPRISE");
+        // given
+        String id = createTenant("Plan Tenant", "ENTERPRISE");
 
+        // when / then
         mockMvc.perform(get(BASE + "/" + id + "/plan"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("ENTERPRISE"))
@@ -205,24 +206,5 @@ class TenantControllerIT extends BaseIntegrationTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("not_found"));
     }
-
-    // ── helpers ───────────────────────────────────────────────────────────────
-
-    private String createAndGetId(String name, String plan) throws Exception {
-        String resp = mockMvc.perform(post(BASE)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(String.format("""
-                                {"name":"%s","plan":"%s"}
-                                """, name, plan)))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return extractId(resp);
-    }
-
-    private static String extractId(String json) {
-        // simple regex-free extraction to avoid extra dependencies
-        int start = json.indexOf("\"id\":\"") + 6;
-        int end = json.indexOf("\"", start);
-        return json.substring(start, end);
-    }
 }
+

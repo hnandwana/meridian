@@ -3,6 +3,7 @@ package io.superfans.meridian.plan;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 import org.hibernate.annotations.Immutable;
 
 import java.math.BigDecimal;
@@ -12,6 +13,7 @@ import java.util.UUID;
 @Table(name = "plans")
 @Immutable
 @Getter
+@Setter
 @NoArgsConstructor
 public class PlanEntity {
 

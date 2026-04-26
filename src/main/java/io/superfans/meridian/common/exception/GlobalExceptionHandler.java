@@ -71,5 +71,4 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .body(new ErrorResponse("internal_error", "An unexpected error occurred"));
     }
 
-
 }

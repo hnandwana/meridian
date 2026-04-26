@@ -59,12 +59,15 @@ class TenantServiceTest {
 
     @Test
     void getById_found_returnsTenantResponse() {
+        // given
         UUID tenantId = UUID.randomUUID();
         TenantEntity t = tenantWithPlan(tenantId, "Acme", growthPlan);
         when(tenantRepository.findById(tenantId)).thenReturn(Optional.of(t));
 
+        // when
         TenantResponse resp = tenantService.getById(tenantId);
 
+        // then
         assertThat(resp.id()).isEqualTo(tenantId);
         assertThat(resp.name()).isEqualTo("Acme");
         assertThat(resp.plan()).isEqualTo(PlanCode.GROWTH);
@@ -72,9 +75,11 @@ class TenantServiceTest {
 
     @Test
     void getById_notFound_throwsTenantNotFoundException() {
+        // given
         UUID tenantId = UUID.randomUUID();
         when(tenantRepository.findById(tenantId)).thenReturn(Optional.empty());
 
+        // when / then
         assertThatThrownBy(() -> tenantService.getById(tenantId))
                 .isInstanceOf(TenantNotFoundException.class)
                 .hasMessageContaining(tenantId.toString());
@@ -84,12 +89,15 @@ class TenantServiceTest {
 
     @Test
     void create_validRequest_savesAndReturnsTenant() {
+        // given
         when(planRepository.findByCode(PlanCode.GROWTH)).thenReturn(Optional.of(growthPlan));
         TenantEntity saved = tenantWithPlan(UUID.randomUUID(), "New Tenant", growthPlan);
         when(tenantRepository.save(any(TenantEntity.class))).thenReturn(saved);
 
+        // when
         TenantResponse resp = tenantService.create(new CreateTenantRequest("New Tenant", PlanCode.GROWTH));
 
+        // then
         assertThat(resp.name()).isEqualTo("New Tenant");
         assertThat(resp.plan()).isEqualTo(PlanCode.GROWTH);
         verify(tenantRepository).save(any(TenantEntity.class));
@@ -97,8 +105,10 @@ class TenantServiceTest {
 
     @Test
     void create_unknownPlan_throwsPlanNotFoundException() {
+        // given
         when(planRepository.findByCode(PlanCode.ENTERPRISE)).thenReturn(Optional.empty());
 
+        // when / then
         assertThatThrownBy(() -> tenantService.create(new CreateTenantRequest("X", PlanCode.ENTERPRISE)))
                 .isInstanceOf(PlanNotFoundException.class)
                 .hasMessageContaining("Unknown plan");
@@ -108,12 +118,15 @@ class TenantServiceTest {
 
     @Test
     void update_nullRequest_returnsUnchangedTenant() {
+        // given
         UUID tenantId = UUID.randomUUID();
         TenantEntity existing = tenantWithPlan(tenantId, "Acme", growthPlan);
         when(tenantRepository.findById(tenantId)).thenReturn(Optional.of(existing));
 
+        // when
         TenantResponse resp = tenantService.update(tenantId, null);
 
+        // then
         assertThat(resp.name()).isEqualTo("Acme");
         assertThat(resp.plan()).isEqualTo(PlanCode.GROWTH);
         verify(planRepository, never()).findByCode(any());
@@ -121,13 +134,16 @@ class TenantServiceTest {
 
     @Test
     void update_nameOnly_updatesNameLeavesPlanUnchanged() {
+        // given
         UUID tenantId = UUID.randomUUID();
         TenantEntity existing = tenantWithPlan(tenantId, "Old Name", growthPlan);
         when(tenantRepository.findById(tenantId)).thenReturn(Optional.of(existing));
         when(tenantRepository.save(existing)).thenReturn(existing);
 
+        // when
         TenantResponse resp = tenantService.update(tenantId, new UpdateTenantRequest("New Name", null));
 
+        // then
         assertThat(resp.name()).isEqualTo("New Name");
         assertThat(resp.plan()).isEqualTo(PlanCode.GROWTH);
         verify(tenantRepository).save(existing);
@@ -136,19 +152,23 @@ class TenantServiceTest {
 
     @Test
     void update_blankName_doesNotUpdateName() {
+        // given
         UUID tenantId = UUID.randomUUID();
         TenantEntity existing = tenantWithPlan(tenantId, "Original", growthPlan);
         when(tenantRepository.findById(tenantId)).thenReturn(Optional.of(existing));
         when(tenantRepository.save(existing)).thenReturn(existing);
 
+        // when
         TenantResponse resp = tenantService.update(tenantId, new UpdateTenantRequest("   ", null));
 
+        // then
         assertThat(resp.name()).isEqualTo("Original");
         verify(planRepository, never()).findByCode(any());
     }
 
     @Test
     void update_planOnly_updatesPlanLeavesNameUnchanged() {
+        // given
         UUID tenantId = UUID.randomUUID();
         PlanEntity starter = mock(PlanEntity.class);
         lenient().when(starter.getCode()).thenReturn(PlanCode.STARTER);
@@ -157,8 +177,10 @@ class TenantServiceTest {
         when(planRepository.findByCode(PlanCode.GROWTH)).thenReturn(Optional.of(growthPlan));
         when(tenantRepository.save(existing)).thenReturn(existing);
 
+        // when
         TenantResponse resp = tenantService.update(tenantId, new UpdateTenantRequest(null, PlanCode.GROWTH));
 
+        // then
         assertThat(resp.plan()).isEqualTo(PlanCode.GROWTH);
         assertThat(resp.name()).isEqualTo("Acme");
         verify(tenantRepository).save(existing);
@@ -166,11 +188,13 @@ class TenantServiceTest {
 
     @Test
     void update_unknownPlan_throwsPlanNotFoundException() {
+        // given
         UUID tenantId = UUID.randomUUID();
         TenantEntity existing = tenantWithPlan(tenantId, "Acme", growthPlan);
         when(tenantRepository.findById(tenantId)).thenReturn(Optional.of(existing));
         when(planRepository.findByCode(PlanCode.ENTERPRISE)).thenReturn(Optional.empty());
 
+        // when / then
         assertThatThrownBy(() -> tenantService.update(tenantId, new UpdateTenantRequest(null, PlanCode.ENTERPRISE)))
                 .isInstanceOf(PlanNotFoundException.class)
                 .hasMessageContaining("Unknown plan");
@@ -178,9 +202,11 @@ class TenantServiceTest {
 
     @Test
     void update_tenantNotFound_throwsTenantNotFoundException() {
+        // given
         UUID tenantId = UUID.randomUUID();
         when(tenantRepository.findById(tenantId)).thenReturn(Optional.empty());
 
+        // when / then
         assertThatThrownBy(() -> tenantService.update(tenantId, new UpdateTenantRequest("X", null)))
                 .isInstanceOf(TenantNotFoundException.class);
     }
@@ -189,20 +215,25 @@ class TenantServiceTest {
 
     @Test
     void getPlanFor_found_returnsPlanResponse() {
+        // given
         UUID tenantId = UUID.randomUUID();
         TenantEntity t = tenantWithPlan(tenantId, "Acme", growthPlan);
         when(tenantRepository.findById(tenantId)).thenReturn(Optional.of(t));
 
+        // when
         PlanResponse resp = tenantService.getPlanFor(tenantId);
 
+        // then
         assertThat(resp).isEqualTo(PlanResponse.from(growthPlan));
     }
 
     @Test
     void getPlanFor_notFound_throwsTenantNotFoundException() {
+        // given
         UUID tenantId = UUID.randomUUID();
         when(tenantRepository.findById(tenantId)).thenReturn(Optional.empty());
 
+        // when / then
         assertThatThrownBy(() -> tenantService.getPlanFor(tenantId))
                 .isInstanceOf(TenantNotFoundException.class);
     }
