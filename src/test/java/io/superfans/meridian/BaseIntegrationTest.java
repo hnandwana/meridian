@@ -9,20 +9,17 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.utility.DockerImageName;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Base class for integration tests.
- * Spins up Postgres and Redis containers once for the entire test suite.
+ * Base class for all integration tests.
+ * Postgres and Redis start once when the JVM loads this class and stay alive
+ * for the entire test run — shared across all IT classes.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest
 @AutoConfigureMockMvc
-@Testcontainers(disabledWithoutDocker = true)
 public abstract class BaseIntegrationTest {
 
     @Autowired
@@ -31,18 +28,20 @@ public abstract class BaseIntegrationTest {
     @Autowired
     protected ObjectMapper objectMapper;
 
-    @Container
-    static PostgreSQLContainer<?> postgres =
-            new PostgreSQLContainer<>("postgres:16-alpine")
-                    .withDatabaseName("meridian")
-                    .withUsername("meridian")
-                    .withPassword("meridian");
+    static final PostgreSQLContainer<?> postgres;
+    static final GenericContainer<?> redis;
 
-    @Container
-    @SuppressWarnings("resource")
-    static GenericContainer<?> redis =
-            new GenericContainer<>(DockerImageName.parse("redis:7-alpine"))
-                    .withExposedPorts(6379);
+    static {
+        postgres = new PostgreSQLContainer<>("postgres:16-alpine")
+                .withDatabaseName("meridian")
+                .withUsername("meridian")
+                .withPassword("meridian");
+        postgres.start();
+
+        redis = new GenericContainer<>("redis:7-alpine")
+                .withExposedPorts(6379);
+        redis.start();
+    }
 
     @DynamicPropertySource
     static void overrideProps(DynamicPropertyRegistry registry) {
@@ -50,7 +49,7 @@ public abstract class BaseIntegrationTest {
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
         registry.add("spring.data.redis.host", redis::getHost);
-        registry.add("spring.data.redis.port", () -> redis.getMappedPort(6379).toString());
+        registry.add("spring.data.redis.port", () -> redis.getMappedPort(6379));
     }
 
     // Creates a tenant and returns its UUID string. Used by all IT classes.

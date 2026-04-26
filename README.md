@@ -1,275 +1,192 @@
-# Meridian
+# Meridian — Usage Tracking & Billing Engine
 
-A multi-tenant **Usage Tracking & Billing Engine** built with Spring Boot, PostgreSQL, and Redis.
+A multi-tenant backend service that tracks API usage, enforces rate limits in real time, and generates monthly billing records.
 
----
-
-## What It Does
-
-Meridian is the backend subsystem responsible for:
-- Managing **tenants** and their **subscription plans**
-- Tracking **API usage events** per tenant
-- Enforcing **rate limits** based on plan tier (requests/minute, requests/day)
-- Supporting **monthly billing** based on included quota and overage rates
+Built with **Java 21 · Spring Boot 3.5 · PostgreSQL 16 · Redis 7**
 
 ---
 
-## How the System Works
+## What it does
 
-Meridian is **not** the API that tenants call directly. It is a metering layer that sits alongside the real platform — like Stripe sits alongside a product to handle billing.
-
-```
-Tenant → API Gateway → [consults Meridian] → Real Platform
-                              ↑
-                        records events,
-                        checks rate limits,
-                        calculates billing
-```
-
-The API Gateway is the chokepoint. Meridian tells the gateway whether to allow or block a request. The gateway acts on that decision.
-
-### Two Types of Limits
-
-Meridian enforces two fundamentally different kinds of limits:
-
-**1. Hard limits — per-minute and per-day (Redis)**
-
-These are enforced in real time. When a tenant crosses their per-minute or per-day limit, Meridian returns HTTP 429. The gateway sees this and blocks the request — it never reaches the real platform.
-
-```
-Request 1–20  → within limit  → accepted=true  → platform serves the request
-Request 21    → limit exceeded → accepted=false → gateway returns 429 to tenant
-```
-
-Redis is used here because it handles thousands of concurrent increments atomically. A simple database row would have race conditions under load.
-
-**2. Soft limit — monthly quota (billing)**
-
-The monthly quota is never enforced in real time. Requests keep going through even after the included quota is used up. At billing time, the overage is calculated:
-
-```
-Tenant on STARTER: 30,000 accepted requests in August
-Included in plan:  25,000
-Overage:            5,000 × $0.002 = $10.00 charge
-```
-
-This is why the overage rate exists. If monthly were a hard limit, there would be no need to store `overage_rate_usd` at all.
-
-### What "accepted" Means
-
-Every usage event is stored in the database with an `accepted` flag:
-- `accepted=true` — the request was within the per-minute and per-day limits
-- `accepted=false` — the request was rate-limited (still recorded for audit, not billed)
-
-Overage billing is calculated on `accepted` requests only. Blocked requests never reached the platform, so they are never billed.
-
-### Rate Limiter Design
-
-Redis fixed-window algorithm — two counters per tenant:
-- `rl:{tenantId}:m:{epochMinute}` — resets every minute
-- `rl:{tenantId}:d:{epochDay}` — resets every day
-
-Each counter is incremented atomically via Redis `INCR`. TTL is set on the first hit. If Redis is unreachable, Meridian fails open (all requests allowed, outage is logged).
-
-### Summary Cache
-
-Monthly summaries are expensive to compute (aggregation over potentially millions of rows). Results are cached in Redis:
-- **Past months** — 1-day TTL. The data is final and never changes, but recomputing the summary is cheap (six indexed queries), so a long TTL adds little value beyond absorbing burst traffic right after the billing job pre-warms the cache.
-- **Current month** — 60-second TTL. Data is still arriving; up to 60s of staleness is acceptable.
+- **Tenant management** — create tenants and assign them to a plan (Starter / Growth / Enterprise)
+- **Usage ingestion** — record every API call a tenant makes, with real-time rate limit enforcement
+- **Rate limiting** — per-minute and per-day hard limits via Redis; returns HTTP 429 when exceeded
+- **Usage queries** — paginated event history and aggregated monthly summary with Redis caching
+- **Monthly billing** — background job that runs on the 1st of each month and generates finalized billing records
 
 ---
 
-## Tech Stack
+## Running locally
 
-| Layer | Technology |
+### Prerequisites
+
+- Docker and Docker Compose — that's it. Java is not required on your machine; the app builds inside Docker.
+
+### Setup
+
+1. Copy the example env file and fill in your values:
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env` and set your `DB_PASSWORD`. Everything else can stay as-is for local development.
+
+2. Start everything:
+
+```bash
+docker-compose up --build
+```
+
+This starts PostgreSQL, Redis, RedisInsight, and the app. Flyway runs migrations automatically on startup.
+
+3. Verify the app is healthy:
+
+```bash
+curl http://localhost:8080/actuator/health
+```
+
+Expected response: `{"status":"UP"}` with both `db` and `redis` components showing UP.
+
+### Useful URLs
+
+| URL | What it is |
 |---|---|
-| Language | Java 21 |
-| Framework | Spring Boot 3.5 |
-| Database | PostgreSQL 16 |
-| Cache / Rate Limiting | Redis 7 |
-| Schema Migrations | Flyway |
-| API Docs | SpringDoc OpenAPI (Swagger UI) |
-| Testing | JUnit 5, Mockito, Testcontainers |
-| Build | Maven |
-| Container | Docker (multi-stage build) |
+| `http://localhost:8080/swagger-ui.html` | Interactive API docs |
+| `http://localhost:8080/actuator/health` | Health check |
+| `http://localhost:8001` | RedisInsight — Redis GUI |
 
 ---
 
-## Project Structure
+## Running tests
 
-```
-src/main/java/io/superfans/meridian/
-├── common/
-│   ├── config/          # OpenAPI configuration
-│   └── exception/       # Global exception handler + custom exceptions
-├── plan/                # Plan entity, repository, DTOs
-├── tenant/              # Tenant controller, service, entity, repository, DTOs
-├── usage/
-│   ├── ratelimit/       # RateLimiter interface + Redis implementation
-│   ├── summary/         # Monthly summary service, repository, cache
-│   └── dto/             # Request/response DTOs
-└── validation/          # Custom @ValidPlan constraint
+Requires **Java 21** and Docker. Tests spin up isolated PostgreSQL and Redis containers automatically via Testcontainers — no local services needed.
+
+```bash
+# Mac / Linux / Windows (Git Bash)
+./mvnw test
+
+# Windows (PowerShell)
+mvn test
 ```
 
 ---
 
-## Plans
+## API overview
 
-Three subscription tiers are seeded at startup:
+All endpoints are under `/api/v1`. Full interactive docs at `/swagger-ui.html`.
 
-| Plan | Req/min | Req/day | Monthly included | Overage rate |
-|---|---|---|---|---|
-| `STARTER` | 20 | 1,000 | 25,000 | $0.002 |
-| `GROWTH` | 100 | 10,000 | 200,000 | $0.001 |
-| `ENTERPRISE` | 500 | 100,000 | 1,000,000 | $0.0005 |
+**Tenants**
 
----
-
-## API Endpoints
-
-Base path: `/api/v1`
-
-**Tenant Management**
-
-| Method | Path | Description |
-|---|---|---|
-| `POST` | `/tenants` | Create a new tenant |
-| `GET` | `/tenants/{id}` | Get tenant by ID |
-| `PATCH` | `/tenants/{id}` | Update tenant name and/or plan |
-| `GET` | `/tenants/{id}/plan` | Get the tenant's current plan details |
+```
+POST   /api/v1/tenants                      Create a tenant
+GET    /api/v1/tenants/{id}                 Get tenant details
+PATCH  /api/v1/tenants/{id}                 Update name or plan
+GET    /api/v1/tenants/{id}/plan            Get plan and limits
+```
 
 **Usage**
 
-| Method | Path | Description |
-|---|---|---|
-| `POST` | `/tenants/{id}/usage` | Record a usage event, returns rate limit status |
-| `GET` | `/tenants/{id}/usage?from=2025-08-01&to=2025-08-31` | List usage events (paginated) |
-| `GET` | `/tenants/{id}/usage/summary?month=2025-08` | Monthly aggregated summary (cached) |
-
-Interactive docs available at **`/swagger-ui.html`** when the app is running.
-
-### Example — Create Tenant
-
-```http
-POST /api/v1/tenants
-Content-Type: application/json
-
-{
-  "name": "Acme Corp",
-  "plan": "GROWTH"
-}
+```
+POST   /api/v1/tenants/{id}/usage                         Record a usage event
+GET    /api/v1/tenants/{id}/usage?from=2025-08-01&to=...  List events (paginated)
+GET    /api/v1/tenants/{id}/usage/summary?month=2025-08   Monthly summary (cached)
 ```
 
-```json
-{
-  "id": "550e8400-e29b-41d4-a716-446655440000",
-  "name": "Acme Corp",
-  "plan": "GROWTH",
-  "createdAt": "2026-04-26T10:00:00Z",
-  "updatedAt": "2026-04-26T10:00:00Z"
-}
+**Billing**
+
+```
+POST   /actuator/billing/run?month=2025-08   Trigger billing job manually
 ```
 
-### Error Response Shape
+### Plan tiers
 
-All errors follow a consistent structure:
+| Plan | Req/min | Req/day | Monthly included | Overage rate |
+|---|---:|---:|---:|---:|
+| `STARTER` | 20 | 1,000 | 25,000 | $0.002/req |
+| `GROWTH` | 100 | 10,000 | 200,000 | $0.001/req |
+| `ENTERPRISE` | 500 | 100,000 | 1,000,000 | $0.0005/req |
+
+### Error response shape
 
 ```json
 {
   "code": "not_found",
-  "message": "Tenant not found: 550e8400-e29b-41d4-a716-446655440000"
+  "message": "Tenant not found: 550e8400-..."
 }
 ```
 
 ---
 
-## Running Locally
+## Project structure
 
-### Prerequisites
-- Java 21
-- Docker (for PostgreSQL + Redis)
-
-### Start dependencies
-
-```bash
-docker run -d --name meridian-postgres \
-  -e POSTGRES_DB=meridian \
-  -e POSTGRES_USER=meridian \
-  -e POSTGRES_PASSWORD=<your-password> \
-  -p 5432:5432 postgres:16-alpine
-
-docker run -d --name meridian-redis \
-  -p 6379:6379 redis:7-alpine
 ```
-
-### Run the app
-
-```bash
-./mvnw spring-boot:run
-```
-
-The app starts on **`http://localhost:8080`**.
-
-Flyway runs automatically on startup and applies all migrations.
-
-### Configuration
-
-All settings can be overridden via environment variables:
-
-| Variable | Default | Description |
-|---|---|---|
-| `DB_URL` | `jdbc:postgresql://localhost:5432/meridian` | JDBC URL |
-| `DB_USERNAME` | `meridian` | DB username |
-| `DB_PASSWORD` | *(required)* | DB password |
-| `REDIS_HOST` | `localhost` | Redis host |
-| `REDIS_PORT` | `6379` | Redis port |
-
----
-
-## Running with Docker
-
-```bash
-docker build -t meridian .
-docker run -p 8080:8080 \
-  -e DB_URL=jdbc:postgresql://host.docker.internal:5432/meridian \
-  -e DB_USERNAME=meridian \
-  -e DB_PASSWORD=<your-password> \
-  -e REDIS_HOST=host.docker.internal \
-  meridian
+src/main/java/io/superfans/meridian/
+├── common/          # Exception handling, global config
+├── plan/            # Plan entity and reference data
+├── tenant/          # Tenant CRUD
+├── usage/
+│   ├── ratelimit/   # RateLimiter interface + Redis implementation
+│   ├── summary/     # Monthly summary service and cache
+│   └── dto/         # Request/response DTOs
+├── billing/         # Billing job, scheduler, actuator endpoint
+└── validation/      # Custom @ValidPlan constraint
 ```
 
 ---
 
-## Running Tests
+## Environment variables
 
-```bash
-./mvnw test
-```
+Defined in `.env` (not committed). Copy `.env.example` to get started.
 
-Integration tests spin up real **PostgreSQL** and **Redis** containers automatically via Testcontainers. Docker must be running.
-
-- **Unit tests** — `TenantServiceTest` covers all service logic with Mockito mocks
-- **Integration tests** — `TenantControllerIT` hits real HTTP endpoints against a real database
-- **Smoke test** — `MeridianApplicationTests` verifies the full Spring context loads
+| Variable | Description |
+|---|---|
+| `DB_NAME` | PostgreSQL database name |
+| `DB_USER` | PostgreSQL username |
+| `DB_PASSWORD` | PostgreSQL password |
+| `REDIS_HOST` | Redis hostname (use `redis` for Docker Compose) |
+| `REDIS_PORT` | Redis port |
 
 ---
 
-## Database Schema
+## Known limitations
 
-```
-plans
- └── id, code, requests_per_minute, requests_per_day,
-     included_monthly_requests, overage_rate_usd
+Things that work correctly for this scope but would be improved in a production system:
 
-tenants
- └── id, name, plan_id (FK → plans), created_at, updated_at
+**Billing job runs on every app instance.** Spring's `@Scheduled` fires in every running instance. The unique constraint on `(tenant_id, month)` prevents duplicate records, but the job would still run redundantly. Fix: ShedLock or a Kubernetes CronJob calling the manual trigger endpoint.
 
-usage_events
- └── id, tenant_id (FK → tenants), endpoint, method,
-     response_status, response_time_ms, bytes_transferred,
-     called_at, recorded_at, accepted
-```
+**`findAll()` in the billing job.** All tenants are loaded into memory at once. Fine for hundreds of tenants, not for hundreds of thousands. Fix: paginate the tenant query and process in batches.
 
-Index on `(tenant_id, called_at DESC)` on `usage_events` — serves the list and summary queries directly.
+**No authentication.** All endpoints are open. A real deployment would need API key validation or OAuth on every endpoint.
 
-Migrations are managed by **Flyway** (`src/main/resources/db/migration`).
+**No retry on per-tenant billing failure.** If a tenant fails during a billing run, it is logged and skipped until the next run or a manual trigger. Fix: a dead-letter queue or a separate retry job.
+
+---
+
+## Design decisions
+
+### Rate limiter — Redis data structure and algorithm
+
+**Algorithm:** Fixed-window counter. Two Redis keys per tenant:
+- `rl:{tenantId}:m:{epochMinute}` — per-minute counter, TTL 60s
+- `rl:{tenantId}:d:{epochDay}` — per-day counter, TTL 24h
+
+Each request atomically increments both counters via Redis `INCR`. The TTL is set only on the first hit (`count == 1`) so it expires naturally at the window boundary without needing a reset job.
+
+**Why fixed-window over sliding-window:** Simpler to implement, one atomic operation per counter, and the plan limits (20/min, 100/min) are coarse enough that the boundary-burst problem of fixed windows is not a real concern here.
+
+**Why Redis `INCR` over a DB row:** `INCR` is atomic — no race conditions under concurrent requests from the same tenant. A database row would require a transaction with a SELECT + UPDATE, which doesn't scale under high concurrency.
+
+**Fail-open:** If Redis is unreachable, all requests are allowed and the outage is logged. Rate limiting is an availability protection — taking the platform down because Redis is down would be worse than briefly allowing excess traffic.
+
+### Summary cache — invalidation strategy
+
+Monthly summaries are cached in Redis with two TTLs:
+- **Current month:** 60-second TTL. Data is still arriving, so staleness is bounded to 60 seconds.
+- **Past months:** 1-day TTL. Once a month closes, the data is immutable. Recomputing the summary is cheap (six indexed queries), so a long TTL adds little value. One day is enough to absorb burst traffic after the billing job pre-warms the cache.
+
+**Pre-warming:** The monthly billing job calls `UsageSummaryService.getMonthlySummary()` for every tenant. As a side effect, this populates the cache for the just-closed month. The first user query after billing finishes is a cache hit.
+
+**Fail-open:** Cache read and write failures are caught, logged at warn level, and treated as a miss. The endpoint always falls back to computing from the database.
+
+
