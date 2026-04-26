@@ -1,4 +1,4 @@
--- Records each execution of the billing job — for queryable audit.
+-- Records each execution of the billing job for queryable audit.
 CREATE TABLE billing_job_runs
 (
     id                UUID PRIMARY KEY     DEFAULT gen_random_uuid(),

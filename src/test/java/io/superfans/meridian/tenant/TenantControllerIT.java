@@ -8,15 +8,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Integration tests for TenantController.
- * Hits real HTTP endpoints → controller → service → Postgres (via Testcontainers).
- */
+
 class TenantControllerIT extends BaseIntegrationTest {
 
     private static final String BASE = "/api/v1/tenants";
 
-    // ── POST /api/v1/tenants ──────────────────────────────────────────────────
+    // ── POST /api/v1/tenants
 
     @Test
     void createTenant_validRequest_returns201WithBody() throws Exception {
@@ -66,7 +63,7 @@ class TenantControllerIT extends BaseIntegrationTest {
                 .andExpect(jsonPath("$.code").value("malformed_request"));
     }
 
-    // ── GET /api/v1/tenants/{tenantId} ────────────────────────────────────────
+    // GET /api/v1/tenants/{tenantId}
 
     @Test
     void getTenant_exists_returns200() throws Exception {
@@ -94,7 +91,7 @@ class TenantControllerIT extends BaseIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
-    // ── PATCH /api/v1/tenants/{tenantId} ─────────────────────────────────────
+    // PATCH /api/v1/tenants/{tenantId}
 
     @Test
     void updateTenant_nameOnly_updatesName() throws Exception {
@@ -133,7 +130,7 @@ class TenantControllerIT extends BaseIntegrationTest {
         // given
         String id = createTenant("Unchanged", "GROWTH");
 
-        // when / then
+        // when // then
         mockMvc.perform(patch(BASE + "/" + id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
@@ -147,7 +144,7 @@ class TenantControllerIT extends BaseIntegrationTest {
         // given
         String id = createTenant("Keep This Name", "GROWTH");
 
-        // when / then
+        // when // then
         mockMvc.perform(patch(BASE + "/" + id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -162,7 +159,7 @@ class TenantControllerIT extends BaseIntegrationTest {
         // given
         String id = createTenant("Strict Patch", "STARTER");
 
-        // when / then
+        // when // then
         mockMvc.perform(patch(BASE + "/" + id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -183,7 +180,7 @@ class TenantControllerIT extends BaseIntegrationTest {
                 .andExpect(jsonPath("$.code").value("not_found"));
     }
 
-    // ── GET /api/v1/tenants/{tenantId}/plan ───────────────────────────────────
+    // GET /api/v1/tenants/{tenantId}/plan
 
     @Test
     void getPlan_exists_returnsPlanDetails() throws Exception {

@@ -43,19 +43,7 @@ class TenantServiceTest {
         lenient().when(growthPlan.getCode()).thenReturn(PlanCode.GROWTH);
     }
 
-    // ── helpers ──────────────────────────────────────────────────────────────
-
-    private TenantEntity tenantWithPlan(UUID tenantId, String name, PlanEntity plan) {
-        TenantEntity t = new TenantEntity();
-        t.setId(tenantId);
-        t.setName(name);
-        t.setPlanEntity(plan);
-        t.setCreatedAt(Instant.now());
-        t.setUpdatedAt(Instant.now());
-        return t;
-    }
-
-    // ── getById ──────────────────────────────────────────────────────────────
+    //getById
 
     @Test
     void getById_found_returnsTenantResponse() {
@@ -85,7 +73,7 @@ class TenantServiceTest {
                 .hasMessageContaining(tenantId.toString());
     }
 
-    // ── create ───────────────────────────────────────────────────────────────
+    //create
 
     @Test
     void create_validRequest_savesAndReturnsTenant() {
@@ -114,7 +102,7 @@ class TenantServiceTest {
                 .hasMessageContaining("Unknown plan");
     }
 
-    // ── update ───────────────────────────────────────────────────────────────
+    //update
 
     @Test
     void update_nullRequest_returnsUnchangedTenant() {
@@ -206,12 +194,12 @@ class TenantServiceTest {
         UUID tenantId = UUID.randomUUID();
         when(tenantRepository.findById(tenantId)).thenReturn(Optional.empty());
 
-        // when / then
+        // when // then
         assertThatThrownBy(() -> tenantService.update(tenantId, new UpdateTenantRequest("X", null)))
                 .isInstanceOf(TenantNotFoundException.class);
     }
 
-    // ── getPlanFor ───────────────────────────────────────────────────────────
+    //getPlanFor
 
     @Test
     void getPlanFor_found_returnsPlanResponse() {
@@ -233,8 +221,18 @@ class TenantServiceTest {
         UUID tenantId = UUID.randomUUID();
         when(tenantRepository.findById(tenantId)).thenReturn(Optional.empty());
 
-        // when / then
+        // when // then
         assertThatThrownBy(() -> tenantService.getPlanFor(tenantId))
                 .isInstanceOf(TenantNotFoundException.class);
+    }
+
+    private TenantEntity tenantWithPlan(UUID tenantId, String name, PlanEntity plan) {
+        TenantEntity t = new TenantEntity();
+        t.setId(tenantId);
+        t.setName(name);
+        t.setPlanEntity(plan);
+        t.setCreatedAt(Instant.now());
+        t.setUpdatedAt(Instant.now());
+        return t;
     }
 }

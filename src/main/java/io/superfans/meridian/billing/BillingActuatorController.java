@@ -2,6 +2,7 @@ package io.superfans.meridian.billing;
 
 import io.superfans.meridian.common.exception.InvalidRequestException;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,7 +26,9 @@ public class BillingActuatorController {
     @Operation(summary = "Run the billing job for a given month",
             description = "Idempotent: re-running for the same month is a no-op for tenants already billed.")
     @PostMapping("/run")
-    public Map<String, Object> run(@RequestParam String month) {
+    public Map<String, Object> run(
+            @Parameter(description = "Month to bill, in YYYY-MM format — e.g. 2025-08")
+            @RequestParam String month) {
         YearMonth ym;
         try {
             ym = YearMonth.parse(month);

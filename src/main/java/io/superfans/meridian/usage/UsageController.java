@@ -1,16 +1,17 @@
 package io.superfans.meridian.usage;
 
+import io.superfans.meridian.common.exception.InvalidRequestException;
 import io.superfans.meridian.usage.dto.RecordUsageRequest;
 import io.superfans.meridian.usage.dto.RecordUsageResponse;
 import io.superfans.meridian.usage.dto.SummaryResponse;
 import io.superfans.meridian.usage.dto.UsageEventResponse;
 import io.superfans.meridian.usage.summary.UsageSummaryService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import io.superfans.meridian.common.exception.InvalidRequestException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
@@ -64,10 +65,11 @@ public class UsageController {
     }
 
     @Operation(summary = "Get monthly usage summary",
-            description = "Aggregated stats for a tenant for the given month. Cached: 30d for closed months, 60s for current.")
+            description = "Aggregated stats for a tenant for the given month. Cached: 1d for closed months, 60s for current.")
     @GetMapping("/summary")
     public SummaryResponse getSummary(
             @PathVariable UUID tenantId,
+            @Parameter(description = "Month to summarise, in YYYY-MM format — e.g. 2025-08")
             @RequestParam String month) {
         YearMonth ym;
         try {

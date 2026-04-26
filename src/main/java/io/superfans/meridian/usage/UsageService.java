@@ -16,9 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * Handles usage event ingestion and event history queries.
- */
+
+//Handles usage event ingestion and event history queries.
 @Service
 @Transactional
 @RequiredArgsConstructor

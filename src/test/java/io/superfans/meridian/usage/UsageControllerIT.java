@@ -15,7 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class UsageControllerIT extends BaseIntegrationTest {
 
     private static final String FROM = "2025-01-01";
-    private static final String TO   = "2025-12-31";
+    private static final String TO = "2025-12-31";
 
     @Test
     void recordUsage_returns200AndPersists() throws Exception {
@@ -26,15 +26,15 @@ class UsageControllerIT extends BaseIntegrationTest {
         mockMvc.perform(post("/api/v1/tenants/{id}/usage", tenantId)
                         .contentType("application/json")
                         .content("""
-                            {
-                              "endpoint": "/api/v1/documents/search",
-                              "method": "GET",
-                              "responseStatus": 200,
-                              "responseTimeMs": 142,
-                              "bytesTransferred": 4096,
-                              "calledAt": "2025-08-01T10:23:44Z"
-                            }
-                        """))
+                                    {
+                                      "endpoint": "/api/v1/documents/search",
+                                      "method": "GET",
+                                      "responseStatus": 200,
+                                      "responseTimeMs": 142,
+                                      "bytesTransferred": 4096,
+                                      "calledAt": "2025-08-01T10:23:44Z"
+                                    }
+                                """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accepted").value(true))
                 .andExpect(jsonPath("$.rateLimitStatus.limitPerMinute").value(100))
@@ -54,10 +54,10 @@ class UsageControllerIT extends BaseIntegrationTest {
         mockMvc.perform(post("/api/v1/tenants/{id}/usage", "00000000-0000-0000-0000-000000000000")
                         .contentType("application/json")
                         .content("""
-                            { "endpoint":"/x","method":"GET","responseStatus":200,
-                              "responseTimeMs":1,"bytesTransferred":0,
-                              "calledAt":"2025-08-01T10:00:00Z" }
-                        """))
+                                    { "endpoint":"/x","method":"GET","responseStatus":200,
+                                      "responseTimeMs":1,"bytesTransferred":0,
+                                      "calledAt":"2025-08-01T10:00:00Z" }
+                                """))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("not_found"));
     }
@@ -68,9 +68,9 @@ class UsageControllerIT extends BaseIntegrationTest {
         mockMvc.perform(post("/api/v1/tenants/{id}/usage", tenantId)
                         .contentType("application/json")
                         .content("""
-                            { "endpoint":"", "method":"get", "responseStatus":99,
-                              "responseTimeMs":-1, "bytesTransferred":-1, "calledAt":"not-a-date" }
-                        """))
+                                    { "endpoint":"", "method":"get", "responseStatus":99,
+                                      "responseTimeMs":-1, "bytesTransferred":-1, "calledAt":"not-a-date" }
+                                """))
                 .andExpect(status().isBadRequest());
     }
 
@@ -121,7 +121,7 @@ class UsageControllerIT extends BaseIntegrationTest {
     }
 
     @Test
-    void listUsage_pageSizeValidation() throws Exception {
+    void listUsage_pageSizeExceedsMax_returns400() throws Exception {
         String tenantId = createTenant("Valid", "STARTER");
         mockMvc.perform(get("/api/v1/tenants/{id}/usage", tenantId)
                         .param("from", FROM)
@@ -131,15 +131,13 @@ class UsageControllerIT extends BaseIntegrationTest {
                 .andExpect(jsonPath("$.code").value("validation_error"));
     }
 
-    // --- helpers ---
-
     private void postUsage(String tenantId, String endpoint, String calledAt) throws Exception {
         mockMvc.perform(post("/api/v1/tenants/{id}/usage", tenantId)
                         .contentType("application/json")
                         .content("""
-                            { "endpoint":"%s","method":"GET","responseStatus":200,
-                              "responseTimeMs":10,"bytesTransferred":100,"calledAt":"%s" }
-                        """.formatted(endpoint, calledAt)))
+                                    { "endpoint":"%s","method":"GET","responseStatus":200,
+                                      "responseTimeMs":10,"bytesTransferred":100,"calledAt":"%s" }
+                                """.formatted(endpoint, calledAt)))
                 .andExpect(status().isOk());
     }
 }

@@ -80,8 +80,6 @@ class BillingServiceIT extends BaseIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
-    // --- helpers ---
-
     private void postUsage(String tenantId, String endpoint, String calledAt) throws Exception {
         mockMvc.perform(post("/api/v1/tenants/{id}/usage", tenantId)
                 .contentType("application/json")
