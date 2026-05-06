@@ -11,6 +11,8 @@ public record RecordUsageResponse(
             int limitPerMinute,
             long requestsToday,
             int limitPerDay,
+            long limitPerHour,
+            int requestsThisHour,
             Instant resetsAt
     ) {
     }

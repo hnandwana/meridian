@@ -57,6 +57,8 @@ public class UsageService {
                         plan.getRequestsPerMinute(),
                         result.requestsToday(),
                         plan.getRequestsPerDay(),
+                        result.requestsThisHour(),
+                        plan.getRequestsPerHour(),
                         result.minuteResetsAt()
                 )
         );

@@ -31,6 +31,9 @@ public class PlanEntity {
     @Column(name = "requests_per_day", nullable = false)
     private int requestsPerDay;
 
+    @Column(name = "requests_per_hour", nullable = false)
+    private int requestsPerHour;
+
     @Column(name = "included_monthly_requests", nullable = false)
     private int includedMonthlyRequests;
 

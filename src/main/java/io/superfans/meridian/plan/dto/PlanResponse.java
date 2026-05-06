@@ -9,6 +9,7 @@ public record PlanResponse(
         PlanCode code,
         int requestsPerMinute,
         int requestsPerDay,
+        int requestsPerHours,
         int includedMonthlyRequests,
         BigDecimal overageRateUsd
 ) {
@@ -17,6 +18,7 @@ public record PlanResponse(
                 p.getCode(),
                 p.getRequestsPerMinute(),
                 p.getRequestsPerDay(),
+                p.getRequestsPerHour(),
                 p.getIncludedMonthlyRequests(),
                 p.getOverageRateUsd()
         );

@@ -7,6 +7,7 @@ import java.time.Instant;
 public record RateLimitResult(
         boolean allowed,
         long requestsThisMinute,
+        long requestsThisHour,
         long requestsToday,
         Instant minuteResetsAt
 ) {
